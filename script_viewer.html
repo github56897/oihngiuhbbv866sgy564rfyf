@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Скрипт-Вьюер</title>
+    <style>
+        :root {
+            --primary-color: #007bff;
+            --bg-color: #f4f4f9;
+            --card-bg: #ffffff;
+            --text-color: #333;
+            --border-color: #ddd;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            padding-top: 60px; /* Space for fixed header */
+        }
+
+        /* TOC / Header */
+        #toc-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            background: var(--card-bg);
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            z-index: 1000;
+            max-height: 50vh;
+            overflow-y: auto;
+        }
+
+        #toc-header {
+            padding: 15px;
+            font-weight: bold;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            cursor: pointer;
+            background: #fff;
+        }
+        
+        #toc-list {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+            display: none; /* Hidden by default */
+        }
+        
+        #toc-list.show {
+            display: block;
+        }
+
+        #toc-list li {
+            border-bottom: 1px solid #f0f0f0;
+        }
+
+        #toc-list a {
+            display: block;
+            padding: 12px 15px;
+            text-decoration: none;
+            color: var(--text-color);
+            font-size: 14px;
+        }
+
+        #toc-list a:hover, #toc-list a:active {
+            background-color: #eef;
+            color: var(--primary-color);
+        }
+
+        /* Content */
+        .container {
+            padding: 15px;
+            max-width: 800px;
+            margin: 0 auto;
+            padding-bottom: 80px; /* Space for footer button */
+        }
+
+        .card {
+            background: var(--card-bg);
+            border-radius: 12px;
+            padding: 15px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+            border: 1px solid var(--border-color);
+            scroll-margin-top: 140px; /* Offset for sticky header */
+        }
+
+        .card-header {
+            font-weight: bold;
+            font-size: 1.1em;
+            margin-bottom: 10px;
+            padding-bottom: 8px;
+            border-bottom: 2px solid #f0f0f0;
+            color: #0056b3;
+        }
+
+        .card-body {
+            white-space: pre-wrap; /* Preserve line breaks */
+            font-size: 16px;
+            line-height: 1.5;
+            color: #222;
+            background: #fafafa;
+            padding: 12px;
+            border-radius: 6px;
+            border: 1px solid #eee;
+        }
+
+        /* Copy Button */
+        .copy-btn {
+            display: block;
+            width: 100%;
+            margin-top: 12px;
+            padding: 12px;
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 500;
+            cursor: pointer;
+            text-align: center;
+            transition: background-color 0.2s;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .copy-btn:active {
+            background-color: #004494;
+            transform: scale(0.98);
+        }
+
+        .copy-btn.copied {
+            background-color: #28a745;
+        }
+
+        /* Back to Top */
+        #back-to-top {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            width: 50px;
+            height: 50px;
+            background-color: rgba(0,0,0,0.7);
+            color: white;
+            border: none;
+            border-radius: 50%;
+            font-size: 24px;
+            cursor: pointer;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 999;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* Toast Notification */
+        #toast {
+            visibility: hidden;
+            min-width: 200px;
+            background-color: #333;
+            color: #fff;
+            text-align: center;
+            border-radius: 50px;
+            padding: 12px 20px;
+            position: fixed;
+            z-index: 2000;
+            left: 50%;
+            bottom: 80px;
+            transform: translateX(-50%);
+            font-size: 14px;
+            opacity: 0;
+            transition: opacity 0.3s, bottom 0.3s;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+        }
+
+        #toast.show {
+            visibility: visible;
+            opacity: 1;
+            bottom: 90px;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Header / TOC -->
+    <div id="toc-container">
+        <div id="toc-header" onclick="toggleToc()">
+            <span>☰ Оглавление (Нажмите чтобы открыть)</span>
+            <span id="toc-arrow">▼</span>
+        </div>
+        <ul id="toc-list">
+            <li><a href="#sec_1_1" onclick="toggleToc()">1.1. РАССЫЛКА</a></li>
+            <li><a href="#sec_1_2" onclick="toggleToc()">1.2. ЗАБЫВАШКА</a></li>
+            <li><a href="#sec_1_3" onclick="toggleToc()">1.3. МОЛЧУН</a></li>
+            <li><a href="#sec_2" onclick="toggleToc()">2. ОТВЕТИЛ ДА</a></li>
+            <li><a href="#sec_3" onclick="toggleToc()">3. ВЫБОР ДЕБ ОФФЕРА И ССЫЛКА</a></li>
+            <li><a href="#sec_3_1_1" onclick="toggleToc()">3.1.1. ВТБ ДЕБЕТ ВОПРОС</a></li>
+            <li><a href="#sec_3_1_2" onclick="toggleToc()">3.1.2. ВТБ ДЕБЕТ ДЕЙСТВИЕ</a></li>
+            <li><a href="#sec_3_2_1" onclick="toggleToc()">3.2.1. ВТБ СТИКЕР ВОПРОС</a></li>
+            <li><a href="#sec_3_2_2" onclick="toggleToc()">3.2.2. ВТБ СТИКЕР ДЕЙСТВИЕ</a></li>
+            <li><a href="#sec_3_2_3" onclick="toggleToc()">3.2.3. ССЫЛКА ОБЪЯСНЕНИЕ</a></li>
+            <li><a href="#sec_4" onclick="toggleToc()">4. ДОЖИМ И КОНТРОЛЬ</a></li>
+            <li><a href="#sec_4_1" onclick="toggleToc()">4.1.</a></li>
+            <li><a href="#sec_4_2" onclick="toggleToc()">4.2.</a></li>
+            <li><a href="#sec_4_3" onclick="toggleToc()">4.3.</a></li>
+            <li><a href="#sec_4_4" onclick="toggleToc()">4.4.</a></li>
+            <li><a href="#sec_5" onclick="toggleToc()">5. В ДЕНЬ ДОСТАВКИ</a></li>
+            <li><a href="#sec_6" onclick="toggleToc()">6. ЦЕЛЕВОЕ ДЕЙСТВИЕ</a></li>
+            <li><a href="#sec_6_1" onclick="toggleToc()">6.1.</a></li>
+            <li><a href="#sec_6_2" onclick="toggleToc()">6.2.</a></li>
+            <li><a href="#sec_7" onclick="toggleToc()">7. ПЕРЕВОД И ТЗ НА ПОКУПКУ</a></li>
+            <li><a href="#sec_7_1" onclick="toggleToc()">7.1.</a></li>
+            <li><a href="#sec_7_2" onclick="toggleToc()">7.2.</a></li>
+            <li><a href="#sec_8" onclick="toggleToc()">8. ФИНАЛ И АПСЕЙЛ</a></li>
+        </ul>
+    </div>
+
+    <!-- Main Content -->
+    <div class="container">
+
+        <div class="card" id="sec_1_1">
+            <div class="card-header">1.1. РАССЫЛКА</div>
+            <div class="card-body">Добрый день! Можно заработать 5 000 ₽ без вложений и рисков. 
+ 
+Работаю по официальной программе банков «Приведи друга». 
+Занимаюсь привлечением клиентов в известные банки и выплачиваю Вам часть бонуса. 
+ 
+Важно: 
+- Без переводов и без вложений 
+- Данные карты Вы никому не сообщаете 
+- Всё оформление занимает около 5 минут 
+- Карту доставляет курьер на дом 
+- При необходимости карту можно закрыть онлайн 
+ 
+Дальше будут задания с более высокой оплатой. 
+ 
+Готовы попробовать? - напишите "да". 
+ 
+Если нет, извините за беспокойство.</div>
+            <button class="copy-btn" onclick="copyText(this)">Копировать</button>
+        </div>
+
+        <div class="card" id="sec_1_2">
+            <div class="card-header">1.2. ЗАБЫВАШКА</div>
+            <div class="card-body">Вижу, сообщение не дошло.
+На всякий случай уточню - предложение актуально до конца недели, пока банки не закрыли бюджет. Если деньги нужны - дайте знать, место еще есть. Потом по свободным местам нужно будет уточнять. Рассказать подробнее?</div>
+            <button class="copy-btn" onclick="copyText(this)">Копировать</button>
+        </div>
+
+        <div class="card" id="sec_1_3">
+            <div class="card-header">1.3. МОЛЧУН</div>
+            <div class="card-body">Вижу, что прочитали. Наверняка есть сомнения, что это развод или нужно что-то платить.
+
+Всё просто. Банки сейчас тратят миллионы на рекламу, но она плохо работает. Им выгоднее платить за конкретного живого клиента.
+
+Я официальный партнер. Я привожу им клиента (вас) - они платят мне вознаграждение. Я делюсь деньгами с вами.
+Все в белую, легально. Вы просто оформляете бесплатную карту, делаете покупку (продукты домой) при этом перед этим я скидываю вам деньги на нее.
+
+Карты бесплатные, при желании можно закрыть через пару месяцев, но многие продолжают пользоваться из-за кешбеков. Главное, чтобы прошла активация.
+
+Мы не требуем от Вас никаких паспортных данных, никаких кодов из СМС и подобного.
+
+Плачу за одну карту 1000 рублей, их несколько. Готовы сейчас оформить заявку на официальном сайте? Это займет 2-3 минуты.</div>
+            <button class="copy-btn" onclick="copyText(this)">Копировать</button>
+        </div>
+
+        <div class="card" id="sec_2">
+            <div class="card-header">2. ОТВЕТИЛ ДА</div>
+            <div class="card-body">Всё просто. Банки сейчас тратят миллионы на рекламу, но она плохо работает. Им выгоднее платить за конкретного живого клиента.
+
+Я официальный партнер. Я привожу им клиента (вас) - они платят мне вознаграждение. Я делюсь деньгами с вами.
+Все в белую, легально. Вы просто оформляете бесплатную карту, делаете покупку (продукты домой) при этом перед этим я скидываю вам деньги на нее.
+
+Карты бесплатные, при желании можно закрыть через пару месяцев, но многие продолжают пользоваться из-за кешбеков. Главное, чтобы прошла активация.
+
+Мы не требуем от Вас никаких паспортных данных, никаких кодов из СМС и подобного.
+
+Плачу за одну карту 1000 рублей, их несколько. Готовы сейчас оформить заявку на официальном сайте? Это займет 2-3 минуты.</div>
+            <button class="copy-btn" onclick="copyText(this)">Копировать</button>
+        </div>
+
+        <div class="card" id="sec_3">
+            <div class="card-header">3. ВЫБОР ДЕБ ОФФЕРА И ССЫЛКА</div>
+            <div class="card-body"></div>
+            <button class="copy-btn" onclick="copyText(this)">Копировать</button>
+        </div>
+
+        <div class="card" id="sec_3_1_1">
+            <div class="card-header">3.1.1. ВТБ ДЕБЕТ ВОПРОС</div>
+            <div class="card-body">Отлично. Давайте начнем с обычной карты ВТБ. Подскажите, есть у вас карта ВТБ, пользуетесь этим банком?</div>
+            <button class="copy-btn" onclick="copyText(this)">Копировать</button>
+        </div>
+
+        <div class="card" id="sec_3_1_2">
+            <div class="card-header">3.1.2. ВТБ ДЕБЕТ ДЕЙСТВИЕ</div>
+            <div class="card-body">Тогда направляю ссылку: [ССЫЛКА]
+
+Что нужно сделать прямо сейчас:
+1. Перейти, заполнить анкету (ФИО, телефон).
+2. Выбрать доставку курьером (это бесплатно).
+3. После отправки заявки прислать скриншот сюда в чат.
+
+Жду скрин, после этого пока занесу вас в базу на выплату. Вопросы по заявке можете также писать сюда.</div>
+            <button class="copy-btn" onclick="copyText(this)">Копировать</button>
+        </div>
+
+        <div class="card" id="sec_3_2_1">
+            <div class="card-header">3.2.1. ВТБ СТИКЕР ВОПРОС</div>
+            <div class="card-body">Хорошо, в таком случае есть возможность получить выплату за платежный стикер от ВТБ, подскажите - та же самая карта, но приклеивается на телефон сзади. Подскажите, оформляли карту ВТБ больше 90 дней назад?</div>
+            <button class="copy-btn" onclick="copyText(this)">Копировать</button>
+        </div>
+
+        <div class="card" id="sec_3_2_2">
+            <div class="card-header">3.2.2. ВТБ СТИКЕР ДЕЙСТВИЕ</div>
+            <div class="card-body">Тогда направляю ссылку: [ССЫЛКА]
+
+Что нужно сделать прямо сейчас:
+1. Перейти, заполнить анкету (ФИО, телефон).
+2. Выбрать доставку курьером (это бесплатно).
+3. После отправки заявки прислать скриншот сюда в чат.
+
+За выпуск спикера курьер попросит оплату, деньги я вам переведу. После получения стикера также пришлю денежное вознаграждение.
+
+Жду скрин, после этого пока занесу вас в базу на выплату. Вопросы по заявке можете также писать сюда.</div>
+            <button class="copy-btn" onclick="copyText(this)">Копировать</button>
+        </div>
+
+        <div class="card" id="sec_3_2_3">
+            <div class="card-header">3.2.3. ССЫЛКА ОБЪЯСНЕНИЕ</div>
+            <div class="card-body">Ссылка существует для того чтоб руководство банков отслеживало количество денег которое выделяет на привлечение клиентов в проверках. Ссылка ведет на официальный сайт банка ВТБ. Ни мы ни третьи лица доступ к вашим личным данным не получаем.</div>
+            <button class="copy-btn" onclick="copyText(this)">Копировать</button>
+        </div>
+
+        <div class="card" id="sec_4">
+            <div class="card-header">4. ДОЖИМ И КОНТРОЛЬ</div>
+            <div class="card-body"></div>
+            <button class="copy-btn" onclick="copyText(this)">Копировать</button>
+        </div>
+
+        <div class="card" id="sec_4_1">
+            <div class="card-header">4.1.</div>
+            <div class="card-body">Получилось ли отправить заявку? Если что-то непонятно - спрашивайте, я на связи.</div>
+            <button class="copy-btn" onclick="copyText(this)">Копировать</button>
+        </div>
+
+        <div class="card" id="sec_4_2">
+            <div class="card-header">4.2.</div>
+            <div class="card-body">Вижу, заявка в системе.</div>
+            <button class="copy-btn" onclick="copyText(this)">Копировать</button>
+        </div>
+
+        <div class="card" id="sec_4_3">
+            <div class="card-header">4.3.</div>
+            <div class="card-body">На какое число выбрали доставку?</div>
+            <button class="copy-btn" onclick="copyText(this)">Копировать</button>
+        </div>
+
+        <div class="card" id="sec_4_4">
+            <div class="card-header">4.4.</div>
+            <div class="card-body">Ок, записал.
+Тогда ждем курьера. Как получите карту - сразу напишите мне.
+Скину деньги на покупку, чтобы активировать карту, и расскажу, как получить главный бонус.</div>
+            <button class="copy-btn" onclick="copyText(this)">Копировать</button>
+        </div>
+
+        <div class="card" id="sec_5">
+            <div class="card-header">5. В ДЕНЬ ДОСТАВКИ</div>
+            <div class="card-body">Добрый день, курьер звонил? Получили карту?</div>
+            <button class="copy-btn" onclick="copyText(this)">Копировать</button>
+        </div>
+
+        <div class="card" id="sec_6">
+            <div class="card-header">6. ЦЕЛЕВОЕ ДЕЙСТВИЕ</div>
+            <div class="card-body"></div>
+            <button class="copy-btn" onclick="copyText(this)">Копировать</button>
+        </div>
+
+        <div class="card" id="sec_6_1">
+            <div class="card-header">6.1.</div>
+            <div class="card-body">Отлично. Чтобы банк понял, что ты реальный человек, а не бот, нужно активировать карту покупкой.
+Менеджер переведет вам деньги, нужно пойти в любой магазин (Пятерочка, Магнит) и купить что угодно на 500-600 рублей. После этого пришлю на карту оставшуюся часть вознаграждения.
+
+Важно чтобы покупка была именно на эту сумму и одним чеком, чтобы заявка отобразилась в системе.
+
+Готовы сходить в магазин сейчас?</div>
+            <button class="copy-btn" onclick="copyText(this)">Копировать</button>
+        </div>
+
+        <div class="card" id="sec_6_2">
+            <div class="card-header">6.2.</div>
+            <div class="card-body">Менеджер переведет вам деньги на эту покупку.
+Но давайте договоримся на берегу. 🤝
+У меня есть для вас еще несколько заданий с оплатой от 10 000 рублей.
+Поэтому это задание как тестовое. Мне важно увидеть, что вы надежный человек и с вами можно работать вдолгую. Окей?</div>
+            <button class="copy-btn" onclick="copyText(this)">Копировать</button>
+        </div>
+
+        <div class="card" id="sec_7">
+            <div class="card-header">7. ПЕРЕВОД И ТЗ НА ПОКУПКУ</div>
+            <div class="card-body"></div>
+            <button class="copy-btn" onclick="copyText(this)">Копировать</button>
+        </div>
+
+        <div class="card" id="sec_7_1">
+            <div class="card-header">7.1.</div>
+            <div class="card-body">Кидайте номер карты, которую оформили скину на нее деньги.</div>
+            <button class="copy-btn" onclick="copyText(this)">Копировать</button>
+        </div>
+
+        <div class="card" id="sec_7_2">
+            <div class="card-header">7.2.</div>
+            <div class="card-body">Деньги ушли. Важно:
+Банк засчитает активацию только если:
+1. Сумма чека от 500 рублей.
+2. Оплата именно ПЛАСТИКОВОЙ картой (вставить в терминал или приложить). Не QR-код, не перевод.
+3. ОДНИМ чеком.
+
+Как оплатите - пришлите мне фото чека. Ожидаю</div>
+            <button class="copy-btn" onclick="copyText(this)">Копировать</button>
+        </div>
+
+        <div class="card" id="sec_8">
+            <div class="card-header">8. ФИНАЛ И АПСЕЙЛ</div>
+            <div class="card-body">Отлично, всё вижу.
+Теперь ждем, пока банк прогрузит операцию (обычно 1-3 дня, иногда быстрее).
+Как только у меня в кабинете загорится "Выполнено" - я сразу напишу вам и переведем остальную часть бонуса.
+
+А пока ждем, могу рассказать, как заработать еще 10-15 тысяч. Там тоже банки, схема похожая, но платят больше.
+Рассказать?</div>
+            <button class="copy-btn" onclick="copyText(this)">Копировать</button>
+        </div>
+
+    </div>
+
+    <!-- Back to Top Button -->
+    <button id="back-to-top" onclick="scrollToTop()">↑</button>
+
+    <!-- Toast -->
+    <div id="toast">Скопировано!</div>
+
+    <script>
+        // Toggle TOC
+        function toggleToc() {
+            var list = document.getElementById("toc-list");
+            var arrow = document.getElementById("toc-arrow");
+            if (list.classList.contains("show")) {
+                list.classList.remove("show");
+                arrow.textContent = "▼";
+            } else {
+                list.classList.add("show");
+                arrow.textContent = "▲";
+            }
+        }
+
+        // Copy Function
+        function copyText(btn) {
+            // Find the previous sibling element which is card-body
+            var cardBody = btn.previousElementSibling;
+            var textToCopy = cardBody.innerText; // Use innerText to preserve formatting but avoid HTML tags
+            
+            navigator.clipboard.writeText(textToCopy).then(function() {
+                // Success feedback
+                showToast();
+                
+                var originalText = btn.textContent;
+                btn.textContent = "Скопировано!";
+                btn.classList.add("copied");
+                
+                setTimeout(function() {
+                    btn.textContent = originalText;
+                    btn.classList.remove("copied");
+                }, 2000);
+            }, function(err) {
+                console.error('Could not copy text: ', err);
+                // Fallback for some browsers if needed
+                alert("Ошибка копирования. Попробуйте выделить текст вручную.");
+            });
+        }
+
+        // Toast
+        function showToast() {
+            var x = document.getElementById("toast");
+            x.className = "show";
+            setTimeout(function(){ x.className = x.className.replace("show", ""); }, 2000);
+        }
+
+        // Scroll to Top
+        function scrollToTop() {
+            window.scrollTo({top: 0, behavior: 'smooth'});
+        }
+
+        // Show/Hide Back to Top Button
+        window.onscroll = function() {scrollFunction()};
+
+        function scrollFunction() {
+            var btn = document.getElementById("back-to-top");
+            if (document.body.scrollTop > 300 || document.documentElement.scrollTop > 300) {
+                btn.style.display = "flex";
+            } else {
+                btn.style.display = "none";
+            }
+        }
+    </script>
+</body>
+</html>
